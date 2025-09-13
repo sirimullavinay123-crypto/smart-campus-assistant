@@ -1,0 +1,387 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Smart Campus Assistant — Chat</title>
+  <style>
+    /* Reset + base */
+    * { box-sizing: border-box; }
+    html,body { height:100%; margin:0; font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial; background: #f3f6fb; color:#0f1724; }
+    .app {
+      max-width:980px;
+      margin:28px auto;
+      display:grid;
+      grid-template-columns: 360px 1fr;
+      gap:20px;
+      padding:20px;
+    }
+
+    /* Sidebar */
+    .sidebar {
+      background: linear-gradient(180deg,#0f1724 0%, #071028 100%);
+      color: #fff;
+      padding:18px;
+      border-radius:14px;
+      display:flex;
+      flex-direction:column;
+      gap:12px;
+      min-height:520px;
+    }
+    .brand { display:flex; gap:12px; align-items:center; }
+    .logo {
+      width:52px; height:52px; border-radius:10px;
+      background:linear-gradient(135deg,#ffb703,#fb8500);
+      display:flex; align-items:center; justify-content:center; font-weight:700; color:#08101a;
+      box-shadow: 0 6px 18px rgba(11,20,30,0.45);
+    }
+    .title { font-size:18px; font-weight:700; letter-spacing: -0.3px; }
+    .subtitle { font-size:12px; opacity:0.85; margin-top:2px; }
+
+    .quick { margin-top:10px; }
+    .quick h4 { margin:0 0 8px 0; font-size:13px; color:#cfe8ff; }
+    .btn-grid { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+    .chip {
+      background: rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.06);
+      padding:8px 10px; border-radius:8px; text-align:center; cursor:pointer; font-size:13px;
+      transition: transform .08s ease, background .12s ease;
+    }
+    .chip:hover { transform: translateY(-3px); background: rgba(255,255,255,0.09); }
+
+    .info { margin-top:auto; font-size:12px; color:#cbd5e1; opacity:0.95; }
+    .version { color:#94a3b8; font-size:11px; margin-top:8px; }
+
+    /* Chat panel */
+    .chat-panel {
+      background: #ffffff;
+      border-radius:14px;
+      padding:18px;
+      min-height:520px;
+      display:flex;
+      flex-direction:column;
+      box-shadow: 0 8px 30px rgba(11,20,30,0.06);
+    }
+    .messages {
+      flex:1 1 auto;
+      overflow:auto;
+      padding-right:8px;
+      display:flex;
+      flex-direction:column;
+      gap:12px;
+    }
+
+    .msg-row { display:flex; gap:10px; align-items:flex-end; }
+    .msg-row.user { justify-content:flex-end; }
+    .avatar {
+      width:36px; height:36px; border-radius:10px; background:#eef2ff; display:flex; align-items:center; justify-content:center; font-weight:700; color:#0b1220; font-size:14px;
+    }
+    .bubble {
+      max-width:72%;
+      padding:12px 14px;
+      border-radius:12px;
+      line-height:1.4;
+      font-size:14px;
+      box-shadow: 0 3px 14px rgba(9,18,26,0.06);
+    }
+    .bubble.ai { background:#0b1220; color:#fff; border-radius:12px 12px 12px 4px; }
+    .bubble.user { background:#e6f2ff; color:#05203a; border-radius:12px 12px 4px 12px; }
+
+    .meta { font-size:11px; color:#94a3b8; margin-top:6px; }
+
+    /* Input */
+    .composer {
+      margin-top:12px;
+      display:flex;
+      gap:10px;
+      align-items:center;
+    }
+    .input {
+      flex:1;
+      display:flex;
+      gap:8px;
+      align-items:center;
+      background:#eef3fb;
+      padding:8px;
+      border-radius:12px;
+    }
+    .input textarea {
+      width:100%;
+      resize:none;
+      border:0;
+      background:transparent;
+      padding:6px;
+      font-size:14px;
+      line-height:1.4;
+      outline:none;
+    }
+    .send {
+      background:linear-gradient(90deg,#2563eb,#1d4ed8);
+      border:0; color:#fff; padding:10px 14px; border-radius:10px;
+      cursor:pointer; font-weight:600; box-shadow: 0 8px 18px rgba(37,99,235,0.18);
+    }
+    .send[disabled] { opacity:0.45; cursor:not-allowed; box-shadow:none; }
+
+    /* Helper / mobile */
+    @media (max-width:880px){
+      .app { grid-template-columns: 1fr; padding:12px; }
+      .sidebar { order:2; }
+      .chat-panel { order:1; margin-bottom:12px; }
+    }
+
+    /* loader */
+    .loader {
+      width:18px; height:18px; border-radius:50%; border:3px solid rgba(255,255,255,0.18); border-top-color:#fff; animation:spin 1s linear infinite; display:inline-block;
+    }
+    @keyframes spin { to{ transform:rotate(360deg);} }
+
+    /* small helpers */
+    .hint { font-size:12px; color:#64748b; }
+    .example { display:inline-block; background:#f1f5f9; padding:6px 8px; border-radius:8px; font-size:13px; cursor:pointer; margin-right:6px; border:1px solid #e2e8f0; }
+  </style>
+</head>
+<body>
+  <div class="app" role="application" aria-label="Smart Campus Assistant">
+    <aside class="sidebar" aria-hidden="false">
+      <div class="brand">
+        <div class="logo" aria-hidden="true">SC</div>
+        <div>
+          <div class="title">Smart Campus Assistant</div>
+          <div class="subtitle">Campus chatbot for schedules, dining, library & admin</div>
+        </div>
+      </div>
+
+      <div class="quick">
+        <h4>Quick Actions</h4>
+        <div class="btn-grid" role="list">
+          <button class="chip" data-q="Show today's class schedule">Schedule</button>
+          <button class="chip" data-q="Where is the main library? Opening hours?">Library</button>
+          <button class="chip" data-q="What's on the dining menu today?">Dining</button>
+          <button class="chip" data-q="List campus facilities and timings">Facilities</button>
+          <button class="chip" data-q="How do I apply for leave or transcripts?">Admin</button>
+          <button class="chip" data-q="Campus emergency contact numbers">Emergency</button>
+        </div>
+      </div>
+
+      <div style="margin-top:14px;">
+        <div class="hint">Examples</div>
+        <div style="margin-top:8px;">
+          <span class="example" data-q="When is the exam schedule for CS101?">Exam schedule</span>
+          <span class="example" data-q="Is the library open on Sundays?">Library hours</span>
+        </div>
+      </div>
+
+      <div class="info">
+        <div>Offline demo UI • Point the chat to your backend at <code>/api/chat</code></div>
+        <div class="version">v0.9 • HTML starter</div>
+      </div>
+    </aside>
+
+    <main class="chat-panel" aria-live="polite">
+      <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:12px;">
+        <div style="font-weight:700; font-size:16px;">Chat</div>
+        <div style="font-size:13px; color:#64748b;">Ask anything about campus</div>
+      </div>
+
+      <div id="messages" class="messages" aria-relevant="additions">
+        <!-- initial bot greeting -->
+        <div class="msg-row">
+          <div class="avatar" aria-hidden="true">AI</div>
+          <div>
+            <div class="bubble ai">Hello! I'm the Smart Campus Assistant — I can help with schedules, facilities, dining, library services and administrative procedures. What would you like to know?</div>
+            <div class="meta">Try the Quick Actions on the left</div>
+          </div>
+        </div>
+      </div>
+
+      <form id="composer" class="composer" onsubmit="return false;">
+        <div class="input" role="search">
+          <textarea id="userInput" rows="1" placeholder="Type your question (e.g., 'When is library open?')" aria-label="Message"></textarea>
+        </div>
+        <button id="sendBtn" class="send" type="submit" title="Send">Send</button>
+      </form>
+    </main>
+  </div>
+
+  <script>
+    // --- Utility + DOM refs
+    const messagesEl = document.getElementById('messages');
+    const userInput = document.getElementById('userInput');
+    const sendBtn = document.getElementById('sendBtn');
+
+    // Auto-resize textarea
+    userInput.addEventListener('input', e => {
+      e.target.style.height = 'auto';
+      e.target.style.height = (e.target.scrollHeight) + 'px';
+    });
+
+    // Quick chips
+    document.querySelectorAll('.chip, .example').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const q = btn.getAttribute('data-q');
+        if (!q) return;
+        userInput.value = q;
+        userInput.dispatchEvent(new Event('input'));
+        sendMessage();
+      });
+    });
+
+    // Send on button or Enter (Shift+Enter for newline)
+    sendBtn.addEventListener('click', sendMessage);
+    userInput.addEventListener('keydown', e => {
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        sendMessage();
+      }
+    });
+
+    // Append message helpers
+    function appendUserBubble(text) {
+      const row = document.createElement('div');
+      row.className = 'msg-row user';
+      const bubble = document.createElement('div');
+      bubble.className = 'bubble user';
+      bubble.textContent = text;
+      row.appendChild(bubble);
+      messagesEl.appendChild(row);
+      messagesEl.scrollTop = messagesEl.scrollHeight;
+    }
+
+    function appendAIBubble(text, meta = '') {
+      const row = document.createElement('div');
+      row.className = 'msg-row';
+      const avatar = document.createElement('div');
+      avatar.className = 'avatar';
+      avatar.textContent = 'AI';
+      const container = document.createElement('div');
+      const bubble = document.createElement('div');
+      bubble.className = 'bubble ai';
+      bubble.innerHTML = text; // allow minimal inline HTML
+      container.appendChild(bubble);
+      if (meta) {
+        const m = document.createElement('div');
+        m.className = 'meta';
+        m.textContent = meta;
+        container.appendChild(m);
+      }
+      row.appendChild(avatar);
+      row.appendChild(container);
+      messagesEl.appendChild(row);
+      messagesEl.scrollTop = messagesEl.scrollHeight;
+    }
+
+    // Show typing loader
+    function appendTypingIndicator() {
+      const row = document.createElement('div');
+      row.className = 'msg-row';
+      row.id = 'typing';
+      const avatar = document.createElement('div');
+      avatar.className = 'avatar';
+      avatar.textContent = 'AI';
+      const container = document.createElement('div');
+      const bubble = document.createElement('div');
+      bubble.className = 'bubble ai';
+      bubble.innerHTML = '<span class="loader" aria-hidden="true"></span> typing...';
+      container.appendChild(bubble);
+      row.appendChild(avatar);
+      row.appendChild(container);
+      messagesEl.appendChild(row);
+      messagesEl.scrollTop = messagesEl.scrollHeight;
+    }
+    function removeTypingIndicator() {
+      const t = document.getElementById('typing');
+      if (t) t.remove();
+    }
+
+    // Primary send function
+    async function sendMessage() {
+      const text = userInput.value.trim();
+      if (!text) return;
+      // Add user bubble
+      appendUserBubble(text);
+      userInput.value = '';
+      userInput.style.height = 'auto';
+      // Show typing
+      appendTypingIndicator();
+      sendBtn.disabled = true;
+
+      // Try to call backend, else fallback to simulated response
+      try {
+        // CHANGE the URL to your real backend endpoint if you have one
+        const resp = await fetch('/api/chat', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ message: text })
+        });
+
+        if (!resp.ok) throw new Error('No backend or network error');
+
+        const data = await resp.json();
+        // expected: { reply: "text", meta: "optional" }
+        removeTypingIndicator();
+        appendAIBubble(escapeHtml(data.reply).replace(/\n/g,'<br>'), data.meta || '');
+      } catch (err) {
+        // Backend missing: provide a helpful simulated response
+        removeTypingIndicator();
+        const simulated = simulateResponse(text);
+        appendAIBubble(simulated.reply.replace(/\n/g,'<br>'), simulated.meta);
+      } finally {
+        sendBtn.disabled = false;
+      }
+    }
+
+    // --- Simulated fallback bot logic for demo (replace with real backend)
+    function simulateResponse(msg) {
+      const l = msg.toLowerCase();
+      if (l.includes('schedule') || l.includes('class') || l.includes('exam')) {
+        return {
+          reply: "<strong>Class Schedule (Today)</strong><br> • CS101 — 10:00–11:30 (Room A12)<br> • MA102 — 12:00–13:00 (Room B02)<br><br>Would you like the full weekly schedule or a downloadable calendar?",
+          meta: 'Tip: ask "download schedule" to get ICS'
+        };
+      }
+      if (l.includes('library') || l.includes('books') || l.includes('opening')) {
+        return {
+          reply: "<strong>Main Library</strong><br>- Hours: Mon–Fri 8:00–21:00, Sat 9:00–17:00, Sun Closed<br>- Services: Borrowing, Study Rooms, Interlibrary Loan<br><br>Search catalog: try 'Find book by title: <em>Introduction to AI</em>'",
+          meta: ''
+        };
+      }
+      if (l.includes('dining') || l.includes('menu') || l.includes('cafeteria')) {
+        return {
+          reply: "<strong>Dining Hall (Today)</strong><br>Breakfast: Continental<br>Lunch: Grilled chicken, Veg pulao, Salad bar<br>Dinner: Pasta, Soup, Dessert<br><br>Allergies? Ask for 'nut-free' or 'vegan' options.",
+          meta: ''
+        };
+      }
+      if (l.includes('facility') || l.includes('gym') || l.includes('sports')) {
+        return {
+          reply: "Facilities: Gym (6:00–22:00), Swimming Pool (6:30–20:00), Auditorium (booking required). To book a facility: say 'Book auditorium for 2025-10-01 14:00 — 16:00'.",
+          meta: ''
+        };
+      }
+      if (l.includes('transcript') || l.includes('leave') || l.includes('apply')) {
+        return {
+          reply: "Administrative procedures: For transcripts and certificates, apply via Student Services portal. Required documents: ID, application form, and fee receipt. Ask 'link to transcript form' or 'how to apply for leave'.",
+          meta: ''
+        };
+      }
+
+      // default small-talk reply
+      return {
+        reply: "Sorry, I don't have that specific info in demo mode. Try asking about schedules, library hours, dining menu, facilities, or administrative procedures. Example: 'When is the library open?'",
+        meta: ''
+      };
+    }
+
+    // small helper to escape HTML when necessary
+    function escapeHtml(unsafe) {
+      return unsafe
+        .replaceAll('&', "&amp;")
+        .replaceAll('<', "&lt;")
+        .replaceAll('>', "&gt;")
+        .replaceAll('"', "&quot;")
+        .replaceAll("'", "&#039;");
+    }
+
+    // initial focus
+    userInput.focus();
+  </script>
+</body>
+</html>
